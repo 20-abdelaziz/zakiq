@@ -53,20 +53,33 @@ tool           generate_brand.py draws the logo and every icon
 
 ## Try it locally
 
-You need Flutter, Node 22, Java 11 or later and the Firebase CLI. No Firebase account is needed.
+No Firebase account is needed. Install these first:
+
+- Flutter 3.29. On Windows, also turn on Developer Mode (`start ms-settings:developers`), which Flutter plugins need.
+- Node 22
+- Java 21 or later
+- The Firebase CLI: `npm install -g firebase-tools`
+
+Start the backend:
 
 ```powershell
-npm --prefix functions install
+cd functions
+npm install
+cd ..
 firebase emulators:start --project demo-zakiq
 ```
 
-In a second terminal:
+Leave it running. In a second terminal, load the quizzes and start the app:
 
 ```powershell
 npm --prefix functions run seed -- --emulator
 flutter pub get
-flutter run --dart-define=USE_EMULATORS=true
+flutter run -d chrome --dart-define=USE_EMULATORS=true
 ```
+
+For Android, drop `-d chrome`. Each action can take up to 30 seconds there, because Google refuses to register a device with the demo project. If the emulators report a timeout while loading the functions, set `$env:FUNCTIONS_DISCOVERY_TIMEOUT = 60` and start them again.
+
+The data is gone when the emulators stop, so load the quizzes again each time.
 
 To connect your own Firebase project, follow [docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md). The data model is in [docs/FIRESTORE.md](docs/FIRESTORE.md).
 

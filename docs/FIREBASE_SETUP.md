@@ -7,7 +7,9 @@ The app, rules, indexes and functions are ready. A Firebase project does not exi
 Needs Node 22, Java 21 or newer, and the Firebase CLI. In the project folder:
 
 ```powershell
-npm --prefix functions install
+cd functions
+npm install
+cd ..
 firebase emulators:start --project demo-zakiq
 ```
 
