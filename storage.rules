@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isImage(maxMb) {
+      return request.resource.size < maxMb * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    match /avatars/{uid}/{file} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && file == 'avatar' && isImage(5);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /question_images/{file} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.token.admin == true && isImage(5);
+      allow delete: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

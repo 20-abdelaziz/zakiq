@@ -1,0 +1,151 @@
+rules_version = '2';
+
+// Principle: clients never write anything that affects scores, XP, ranks,
+// badges or permissions. Those documents are written only by Cloud Functions
+// (the Admin SDK bypasses these rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['notificationPrefs', 'notificationsSeenAt'])
+        && validPrefs(request.resource.data.notificationPrefs)
+        && request.resource.data.get('notificationsSeenAt', request.time) is timestamp;
+      allow create, delete: if false;
+
+      match /tokens/{token} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['platform', 'updatedAt'])
+          && isText(request.resource.data.platform, 1, 20)
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+
+    function validPrefs(p) {
+      return p is map
+        && p.keys().hasOnly(['daily', 'streak', 'newQuizzes', 'achievements', 'events', 'weekly'])
+        && p.get('daily', true) is bool && p.get('streak', true) is bool
+        && p.get('newQuizzes', true) is bool && p.get('achievements', true) is bool
+        && p.get('events', true) is bool && p.get('weekly', true) is bool;
+    }
+
+    match /categories/{id} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() && validCategory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    function validCategory(d) {
+      return isText(d.name, 2, 40) && isText(d.description, 0, 200)
+        && isText(d.icon, 1, 40) && isText(d.color, 7, 7) && d.order is int;
+    }
+
+    match /quizzes/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.published == true);
+      allow create, update: if isAdmin() && validQuiz(request.resource.data);
+      allow delete: if isAdmin();
+    }
+    function validQuiz(d) {
+      return isText(d.title, 3, 80) && isText(d.description, 0, 300)
+        && isText(d.categoryId, 1, 60)
+        && d.difficulty in ['easy', 'medium', 'hard']
+        && d.secondsPerQuestion is int && d.secondsPerQuestion >= 5 && d.secondsPerQuestion <= 300
+        && d.questionsPerPlay is int && d.questionsPerPlay >= 1 && d.questionsPerPlay <= 50
+        && d.published is bool;
+    }
+
+    // Questions hold the correct answer, so only admins may read them directly.
+    // Players receive them, without answers, from the startQuiz function.
+    match /questions/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && validQuestion(request.resource.data);
+    }
+    function validQuestion(d) {
+      return isText(d.quizId, 1, 60) && isText(d.categoryId, 1, 60)
+        && d.type in ['multiple_choice', 'true_false', 'image']
+        && isText(d.text, 3, 500)
+        && d.options is list && d.options.size() >= 2 && d.options.size() <= 6
+        && isText(d.correctOptionId, 1, 20)
+        && isText(d.explanation, 0, 1000)
+        && (d.type != 'image' || isText(d.imageUrl, 8, 2000));
+    }
+
+    match /results/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /leaderboard/{board} {
+      allow read: if signedIn();
+      allow write: if false;
+      match /entries/{uid} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    match /achievements/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /badges/{id} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /user_progress/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    match /daily_challenges/{date} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // uid == 'all' marks a broadcast.
+    match /notifications/{id} {
+      allow read: if signedIn() && resource.data.uid in [request.auth.uid, 'all'];
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update: if false;
+    }
+
+    match /app_settings/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /rooms/{code} {
+      allow read: if signedIn() && request.auth.uid in resource.data.playerIds;
+      allow write: if false;
+    }
+
+    match /reports/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'questionId', 'quizId', 'questionText', 'reason', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && isText(request.resource.data.questionId, 1, 60)
+        && isText(request.resource.data.quizId, 0, 60)
+        && isText(request.resource.data.questionText, 0, 500)
+        && isText(request.resource.data.reason, 3, 500)
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['open', 'resolved', 'dismissed'];
+    }
+
+    // quiz_sessions, usernames, ai_usage and anything new: server only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

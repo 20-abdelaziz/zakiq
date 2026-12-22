@@ -1,0 +1,26 @@
+{
+  "name": "zakiq-functions",
+  "description": "Trusted backend for ZakIQ: quiz sessions, scoring, rooms, AI and notifications.",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:rules": "node --test test/emulator/rules.test.js",
+    "test:e2e": "node --test test/emulator/backend.test.js",
+    "seed": "node scripts/seed.js",
+    "make-admin": "node scripts/make-admin.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^6.6.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^13.5.1"
+  }
+}

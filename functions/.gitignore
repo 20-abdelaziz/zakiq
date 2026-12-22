@@ -1,0 +1,5 @@
+node_modules/
+# Secrets live in Secret Manager, or here for local runs only. .env holds no secrets.
+.secret.local
+.env.local
+*-debug.log
