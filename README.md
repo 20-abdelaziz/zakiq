@@ -16,6 +16,13 @@
 
 The screenshots use sample players on the local Firebase emulators.
 
+## Demo
+
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo.webp" width="300" alt="Demo video"></a>
+  <br><sub>Play a quiz, earn XP and badges, and climb the leaderboard. Recorded with sample players on the local emulators. <a href="docs/demo.mp4">Watch the full-quality video</a></sub>
+</p>
+
 ## Features
 
 - **Quizzes:** 30 quizzes and 180 questions in 10 subjects. Multiple choice, true or false, and image questions, each with a timer and an explanation.
